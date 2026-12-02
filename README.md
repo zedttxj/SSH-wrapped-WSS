@@ -93,7 +93,7 @@ Once the tunnel is up, the database is available at `127.0.0.1:5433`.
 
 ## Security notes
 
-- The session token is passed to `sshpass` and `websocat` as command-line arguments, so it can be visible in the process list on shared machines.
+- The session token is passed to `ssh` and `websocat` as command-line arguments, so it can be visible in the process list on shared machines.
 - `StrictHostKeyChecking=no` and `UserKnownHostsFile=/dev/null` are set, which disables SSH host key verification. The WSS/TLS layer is the only server-identity check.
 - The `ssh-tunnel` admin endpoint (start and stop) has no auth check in this branch. Protect it with middleware or network policy.
 - Never commit `.env`, `.kube/` or host keys. They are already gitignored.
