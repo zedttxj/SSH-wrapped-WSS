@@ -223,7 +223,7 @@ export function startSshDB() {
 
       client.on("authentication", (ctx) => {
         console.log("[SSH Bridge] Authentication...");
-        // if (ctx.username !== POD_SSH_USER) {
+        // if (!ctx.username !== POD_SSH_USER) {
         //   return ctx.reject(['password']);
         // }
         //

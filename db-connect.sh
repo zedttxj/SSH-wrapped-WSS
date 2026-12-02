@@ -35,7 +35,7 @@ DATABASE_HOST="$(get_env_var 'DATABASE_HOST' 'a')"
 DATABASE_USER="$(get_env_var 'DATABASE_USER' 'b')"
 DATABASE_NAME="$(get_env_var 'DATABASE_NAME' 'c' )"
 DATABASE_PASSWORD="$(get_env_var 'DATABASE_PASSWORD' 'd')"
-CMD="sshpass -p $SESSION_TOKEN ssh -f -N -o \"ConnectTimeout=15\" \
+CMD="ssh -f -N -o \"ConnectTimeout=15\" \
 -o \"ExitOnForwardFailure=yes\" \
 -o \"ServerAliveInterval=15\" \
 -o \"ServerAliveCountMax=6\" \
@@ -46,11 +46,30 @@ CMD="sshpass -p $SESSION_TOKEN ssh -f -N -o \"ConnectTimeout=15\" \
 -o HostKeyAlgorithms=ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa \
 -o PubkeyAcceptedKeyTypes=ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa \
 -o ProxyCommand=\"$TARGET_BIN --header \\\"Authorization: Bearer $SESSION_TOKEN\\\" --binary - $WSS_URL\" \
--L 127.0.0.1:5433:$DATABASE_HOST:5433 \
+-L 127.0.0.1:$DATABASE_PORT:$DATABASE_HOST:$DATABASE_PORT \
 -l $SSH_USER -p 22 localhost"
 
+PROXY_CMD="$TARGET_BIN --header \"Authorization: Bearer $SESSION_TOKEN\" --binary - $WSS_URL"
+SSH_ARGS=(
+  -f
+  -N
+  -o ConnectTimeout=15
+  -o ExitOnForwardFailure=yes
+  -o ServerAliveInterval=15
+  -o ServerAliveCountMax=6
+  -o TCPKeepAlive=yes
+  -o IPQoS=throughput
+  -o StrictHostKeyChecking=no
+  -o UserKnownHostsFile=/dev/null
+  -o "ProxyCommand=$PROXY_CMD"
+  -L "127.0.0.1:${DATABASE_PORT}:${DATABASE_HOST}:${DATABASE_PORT}"
+  -l "$SSH_USER"
+  -p 22
+  localhost
+)
+
 # Base command
-BASE_PSQL="psql -h 127.0.0.1 -p 5433 -U $DATABASE_USER -d $DATABASE_NAME"
+BASE_PSQL="psql -h 127.0.0.1 -p $DATABASE_PORT -U $DATABASE_USER -d $DATABASE_NAME"
 
 # Add PGPASSWORD prefix only if password exists
 if [ -n "$DATABASE_PASSWORD" ]; then
@@ -174,8 +193,15 @@ start_tunnel() {
 
   echo "Starting SSH Tunnel using \$CMD..."
 
+  ASKPASS_SCRIPT="$(mktemp)"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" %q\n' "$SESSION_TOKEN" >"$ASKPASS_SCRIPT"
+  chmod 700 "$ASKPASS_SCRIPT"
+  
+  SSH_ASKPASS="$ASKPASS_SCRIPT" SSH_ASKPASS_REQUIRE=force DISPLAY= ssh "${SSH_ARGS[@]}" </dev/null
+  rm -f "$ASKPASS_SCRIPT"
+
   # Execute $CMD string safely with eval
-  eval "$CMD" &
+  # eval "$CMD"
 
   # Capture PID of the newly spawned background process
   sleep 1
