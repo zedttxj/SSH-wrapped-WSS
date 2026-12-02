@@ -73,7 +73,6 @@ server.js
 tailwind.config.js
 tsconfig.json
 utils/
-lib/config.ts
 lib/session-utils.ts
 lib/deepset.ts
 lib/prisma.ts
